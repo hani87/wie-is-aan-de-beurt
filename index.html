@@ -104,6 +104,19 @@
   canvas#feest { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
   .wissel { animation: wissel .5s ease; }
   @keyframes wissel { 0% { transform: scale(.9); opacity: .2; } 70% { transform: scale(1.04); } 100% { transform: none; opacity: 1; } }
+  .dag { font-size: 18px; font-weight: 900; margin: 18px 0 6px; color: var(--zacht); }
+  .dag:first-child { margin-top: 0; }
+  .regel { display: flex; justify-content: space-between; gap: 10px; padding: 9px 0; border-bottom: 1px solid #eee; font-size: 17px; }
+  .regel span:last-child { color: var(--zacht); white-space: nowrap; }
+  table.week { width: 100%; border-collapse: collapse; font-size: 16px; }
+  table.week th, table.week td { padding: 8px 4px; text-align: center; border-bottom: 1px solid #eee; }
+  table.week th:first-child, table.week td:first-child { text-align: left; }
+  .kiezer { position: fixed; inset: 0; background: rgba(10,10,40,.6); display: grid; place-items: end center; z-index: 20; }
+  .kiezer .paneel { background: #fff; width: 100%; max-width: 720px; border-radius: 24px 24px 0 0; padding: 18px 16px calc(18px + env(safe-area-inset-bottom)); }
+  .kiezer .rooster { display: grid; grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); gap: 10px; margin-top: 10px; }
+  .kiezer .rooster button { font-size: 32px; height: 58px; border: 0; border-radius: 14px; background: #f1f1f8; }
+  .kiezer .rooster button.gekozen { outline: 3px solid var(--knop); background: #fff4d6; }
+  .icoon-knop { font-size: 26px; width: 58px; height: 48px; border: 2px solid #d9d9e8; background: #fff; border-radius: 12px; flex: none; }
   .verborgen { display: none !important; }
 </style>
 </head>
@@ -111,7 +124,10 @@
 <header>
   <h1 id="titel">Wie is er aan de beurt?</h1>
   <button id="terug" class="verborgen" aria-label="Terug">←</button>
-  <button id="instellingen" aria-label="Instellingen">⚙️</button>
+  <div id="knoppen" style="display:flex;gap:10px">
+    <button id="overzicht" aria-label="Overzicht">📅</button>
+    <button id="instellingen" aria-label="Instellingen">⚙️</button>
+  </div>
 </header>
 <main id="scherm"></main>
 <div class="melding" id="melding" role="status"></div>
@@ -126,7 +142,10 @@ const FEEST = {
   geluid: true,                 // false = geen geluidje
   teksten: ["Top!", "Goed gedaan!", "Yes!", "Lekker bezig!", "Super!"],
 };
-const EMOJIS = ["🦊", "🐼", "🦁", "🐸", "🐙", "🦄", "🐯", "🐵", "🐧", "🐨", "🚀", "⚽"];
+const EMOJIS = ["🦊", "🐼", "🦁", "🐸", "🐙", "🦄", "🐯", "🐵", "🐧", "🐨", "🐶", "🐱",
+                "🐰", "🐻", "🐢", "🦖", "🐬", "🦋", "🚀", "⚽", "🌟", "👑", "🤖", "👻"];
+const BEURT_ICONEN = ["🚗", "🎬", "🍽️", "🎮", "📺", "🗑️", "🧹", "🛁", "🚿", "🐶", "🐱", "🐟",
+                      "🛒", "🍕", "🍦", "🎵", "📱", "💻", "📚", "🛏️", "🧺", "🍳", "⚽", "⭐"];
 const KLEUREN = ["#ffd6e0", "#cdeccf", "#cfe3ff", "#ffe8b8", "#e6d7ff", "#ffd9c2"];
 const VOORBEELD_BEURTEN = [
   { naam: "Voorin zitten", emoji: "🚗" },
@@ -166,7 +185,7 @@ function klaar(beurtId) {
   const wie = aanDeBeurt(beurt);
   ongedaan = { beurtId, positie: beurt.positie, geschiedenis: [...beurt.geschiedenis] };
   beurt.geschiedenis.unshift({ kindId: wie.id, wanneer: Date.now() });
-  beurt.geschiedenis = beurt.geschiedenis.slice(0, 50);
+  beurt.geschiedenis = beurt.geschiedenis.slice(0, 200);
   beurt.positie = (beurt.positie + 1) % staat.kinderen.length;
   bewaar();
   feest();
@@ -198,7 +217,7 @@ const instellingenKnop = document.getElementById("instellingen");
 function kop(tekst, metTerug) {
   titel.textContent = tekst;
   terugKnop.classList.toggle("verborgen", !metTerug);
-  instellingenKnop.classList.toggle("verborgen", metTerug);
+  document.getElementById("knoppen").classList.toggle("verborgen", metTerug);
 }
 
 function toonHome(gewisseld) {
@@ -251,6 +270,60 @@ function toonGeschiedenis(beurtId) {
     </section>`;
 }
 
+function toonOverzicht() {
+  kop("📅 Overzicht", true);
+  const alles = staat.beurten.flatMap(b => b.geschiedenis.map(g => ({ ...g, beurt: b })))
+    .sort((a, b) => b.wanneer - a.wanneer);
+  const weekGrens = Date.now() - 7 * 24 * 60 * 60 * 1000;
+  const recent = alles.filter(g => g.wanneer >= weekGrens);
+
+  // Per dag, nieuwste eerst
+  const perDag = new Map();
+  recent.forEach(g => {
+    const dag = dagNaam(g.wanneer);
+    if (!perDag.has(dag)) perDag.set(dag, []);
+    perDag.get(dag).push(g);
+  });
+  const dagen = [...perDag].map(([dag, regels]) => `
+    <div class="dag">${dag}</div>
+    ${regels.map(g => {
+      const k = kind(g.kindId);
+      return `<div class="regel"><span>${g.beurt.emoji} ${tekst(g.beurt.naam)} · ${k ? k.emoji + " " + tekst(k.naam) : "?"}</span>
+              <span>${new Date(g.wanneer).toLocaleTimeString("nl-NL", { hour: "2-digit", minute: "2-digit" })}</span></div>`;
+    }).join("")}`).join("") || `<p style="margin:0;color:var(--zacht)">Deze week is er nog niets gedaan.</p>`;
+
+  // Zo vaak deze week: per beurt, per kind
+  const tabel = `
+    <table class="week">
+      <tr><th></th>${staat.kinderen.map(k => `<th>${k.emoji}<br>${tekst(k.naam)}</th>`).join("")}</tr>
+      ${staat.beurten.map(b => `<tr><td>${b.emoji} ${tekst(b.naam)}</td>${staat.kinderen.map(k =>
+        `<td>${recent.filter(g => g.beurt.id === b.id && g.kindId === k.id).length}</td>`).join("")}</tr>`).join("")}
+      <tr><td><b>Totaal</b></td>${staat.kinderen.map(k =>
+        `<td><b>${recent.filter(g => g.kindId === k.id).length}</b></td>`).join("")}</tr>
+    </table>`;
+
+  scherm.innerHTML = `
+    <section class="kaart"><h2>Zo vaak deze week</h2>${tabel}</section>
+    <section class="kaart"><h2>De afgelopen 7 dagen</h2>${dagen}</section>`;
+}
+
+function kiesIcoon(titelTekst, opties, huidig, gekozen) {
+  const laag = document.createElement("div");
+  laag.className = "kiezer";
+  laag.innerHTML = `
+    <div class="paneel">
+      <h2>${tekst(titelTekst)}</h2>
+      <div class="rooster">${opties.map(o =>
+        `<button class="${o === huidig ? "gekozen" : ""}" data-icoon="${o}">${o}</button>`).join("")}</div>
+    </div>`;
+  laag.onclick = e => {
+    const knop = e.target.closest("[data-icoon]");
+    if (knop) gekozen(knop.dataset.icoon);
+    if (knop || e.target === laag) laag.remove();
+  };
+  document.body.appendChild(laag);
+}
+
 function toonInstellingen() {
   kop("Instellingen", true);
   const kinderen = staat.kinderen.length ? staat.kinderen.map(k => ({ ...k })) : [
@@ -266,7 +339,7 @@ function toonInstellingen() {
         <h2>Wie doen er mee?</h2>
         ${kinderen.map((k, i) => `
           <div class="rij">
-            <button class="kies-emoji" data-emoji="${i}" aria-label="Kies dier">${k.emoji}</button>
+            <button class="icoon-knop" data-emoji="${i}" aria-label="Kies een icoon">${k.emoji}</button>
             <button class="kleur-rondje" data-kleur="${i}" style="background:${k.kleur}" aria-label="Kies kleur"></button>
             <input type="text" data-kindnaam="${i}" value="${tekst(k.naam)}" placeholder="Naam" maxlength="16">
             <button data-weg-kind="${i}" aria-label="Verwijder">✕</button>
@@ -277,7 +350,7 @@ function toonInstellingen() {
         <h2>Waarvoor om de beurt?</h2>
         ${beurten.map((b, i) => `
           <div class="rij">
-            <input type="text" data-beurtemoji="${i}" value="${b.emoji}" style="flex:0 0 64px;text-align:center" maxlength="4">
+            <button class="icoon-knop" data-beurtemoji="${i}" aria-label="Kies een icoon">${b.emoji}</button>
             <input type="text" data-beurtnaam="${i}" value="${tekst(b.naam)}" placeholder="Bijvoorbeeld: afwassen" maxlength="24">
             <button data-weg-beurt="${i}" aria-label="Verwijder">✕</button>
           </div>`).join("")}
@@ -293,9 +366,13 @@ function toonInstellingen() {
     `;
     scherm.querySelectorAll("[data-kindnaam]").forEach(e => e.oninput = () => kinderen[e.dataset.kindnaam].naam = e.value);
     scherm.querySelectorAll("[data-beurtnaam]").forEach(e => e.oninput = () => beurten[e.dataset.beurtnaam].naam = e.value);
-    scherm.querySelectorAll("[data-beurtemoji]").forEach(e => e.oninput = () => beurten[e.dataset.beurtemoji].emoji = e.value);
+    scherm.querySelectorAll("[data-beurtemoji]").forEach(e => e.onclick = () => {
+      const b = beurten[e.dataset.beurtemoji];
+      kiesIcoon("Kies een icoon", BEURT_ICONEN, b.emoji, icoon => { b.emoji = icoon; teken(); });
+    });
     scherm.querySelectorAll("[data-emoji]").forEach(e => e.onclick = () => {
-      const k = kinderen[e.dataset.emoji]; k.emoji = EMOJIS[(EMOJIS.indexOf(k.emoji) + 1) % EMOJIS.length]; teken();
+      const k = kinderen[e.dataset.emoji];
+      kiesIcoon(`Kies een icoon${k.naam ? " voor " + k.naam : ""}`, EMOJIS, k.emoji, icoon => { k.emoji = icoon; teken(); });
     });
     scherm.querySelectorAll("[data-kleur]").forEach(e => e.onclick = () => {
       const k = kinderen[e.dataset.kleur]; k.kleur = KLEUREN[(KLEUREN.indexOf(k.kleur) + 1) % KLEUREN.length]; teken();
@@ -315,7 +392,7 @@ function toonInstellingen() {
       if (echteKinderen.length < 2) return melding("Vul minstens twee namen in.");
       if (echteBeurten.length < 1) return melding("Vul minstens één beurt in.");
       echteKinderen.forEach(k => k.naam = k.naam.trim());
-      echteBeurten.forEach(b => { b.naam = b.naam.trim(); b.emoji = b.emoji.trim() || "⭐"; });
+      echteBeurten.forEach(b => { b.naam = b.naam.trim(); });
       const anderAantal = echteKinderen.length !== staat.kinderen.length;
       staat.kinderen = echteKinderen;
       staat.beurten = echteBeurten.map(b => ({ ...b, positie: anderAantal ? 0 : b.positie }));
@@ -350,12 +427,21 @@ function metPin(daarna) {
 
 terugKnop.onclick = () => toonHome();
 instellingenKnop.onclick = () => metPin(toonInstellingen);
+document.getElementById("overzicht").onclick = toonOverzicht;
 
 /* ======================================================================
    Kleine hulpjes
    ====================================================================== */
 function tekst(s) {
   return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+function dagNaam(ms) {
+  const d = new Date(ms), nu = new Date();
+  const gisteren = new Date(nu); gisteren.setDate(nu.getDate() - 1);
+  if (d.toDateString() === nu.toDateString()) return "Vandaag";
+  if (d.toDateString() === gisteren.toDateString()) return "Gisteren";
+  const naam = d.toLocaleDateString("nl-NL", { weekday: "long", day: "numeric", month: "long" });
+  return naam.charAt(0).toUpperCase() + naam.slice(1);
 }
 function willekeurig(lijst) { return lijst[Math.floor(Math.random() * lijst.length)]; }
 function wanneer(ms) {
