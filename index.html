@@ -36,7 +36,7 @@
     display: flex; align-items: center; justify-content: space-between;
     padding: 18px 18px 8px; color: #fff;
   }
-  header h1 { font-size: 26px; margin: 0; letter-spacing: .2px; }
+  header h1 { font-size: clamp(19px, 5.6vw, 26px); margin: 0; letter-spacing: .2px; }
   header button {
     border: 0; background: rgba(255,255,255,.14); color: #fff;
     width: 46px; height: 46px; border-radius: 50%; font-size: 22px;
@@ -117,6 +117,11 @@
   .kiezer .rooster button { font-size: 32px; height: 58px; border: 0; border-radius: 14px; background: #f1f1f8; }
   .kiezer .rooster button.gekozen { outline: 3px solid var(--knop); background: #fff4d6; }
   .icoon-knop { font-size: 26px; width: 58px; height: 48px; border: 2px solid #d9d9e8; background: #fff; border-radius: 12px; flex: none; }
+  .links { grid-column: 1 / span 2; display: flex; gap: 22px; }
+  .links .klein { grid-column: auto; }
+  .overgeslagen { color: var(--zacht); font-style: italic; }
+  .schakel { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 18px; font-weight: 800; }
+  .schakel input { width: 28px; height: 28px; }
   .verborgen { display: none !important; }
 </style>
 </head>
@@ -161,7 +166,7 @@ const SLEUTEL = "wie-is-er-aan-de-beurt-v1";
 let staat = laad();
 let ongedaan = null;   // de laatste actie, zodat je een vergissing kunt terugdraaien
 
-function leegStaat() { return { kinderen: [], beurten: [], pin: "" }; }
+function leegStaat() { return { kinderen: [], beurten: [], pin: "", voorlezen: true }; }
 function laad() {
   try {
     const tekst = localStorage.getItem(SLEUTEL);
@@ -180,18 +185,26 @@ const kind = (kindId) => staat.kinderen.find(k => k.id === kindId);
 function aanDeBeurt(beurt) { return staat.kinderen[beurt.positie % staat.kinderen.length]; }
 function daarna(beurt) { return staat.kinderen[(beurt.positie + 1) % staat.kinderen.length]; }
 
-function klaar(beurtId) {
+function volgende(beurtId, overslaan) {
   const beurt = staat.beurten.find(b => b.id === beurtId);
   const wie = aanDeBeurt(beurt);
   ongedaan = { beurtId, positie: beurt.positie, geschiedenis: [...beurt.geschiedenis] };
-  beurt.geschiedenis.unshift({ kindId: wie.id, wanneer: Date.now() });
+  const regel = { kindId: wie.id, wanneer: Date.now() };
+  if (overslaan) regel.overgeslagen = true;
+  beurt.geschiedenis.unshift(regel);
   beurt.geschiedenis = beurt.geschiedenis.slice(0, 200);
   beurt.positie = (beurt.positie + 1) % staat.kinderen.length;
   bewaar();
-  feest();
+  const nu = aanDeBeurt(beurt);
+  if (!overslaan) feest();
   toonHome(beurtId);
-  melding(`${willekeurig(FEEST.teksten)} Nu is ${aanDeBeurt(beurt).naam} aan de beurt.`, true);
+  melding(overslaan ? `${wie.naam} is overgeslagen. Nu is ${nu.naam} aan de beurt.`
+                    : `${willekeurig(FEEST.teksten)} Nu is ${nu.naam} aan de beurt.`, true);
+  zeg(`${beurt.naam}: ${nu.naam} is aan de beurt!`, overslaan ? 0 : 450);
 }
+const klaar = beurtId => volgende(beurtId, false);
+const overslaan = beurtId => volgende(beurtId, true);
+const geteld = lijst => lijst.filter(g => !g.overgeslagen);
 
 function maakOngedaan() {
   if (!ongedaan) return;
@@ -245,21 +258,25 @@ function toonHome(gewisseld) {
           </div>
         </div>
         <button class="klaar" data-klaar="${b.id}">Klaar!</button>
-        <button class="klein" data-historie="${b.id}">Wie was er eerder?</button>
+        <div class="links">
+          <button class="klein" data-historie="${b.id}">Wie was er eerder?</button>
+          <button class="klein" data-overslaan="${b.id}">Overslaan</button>
+        </div>
       </section>`;
   }).join("");
   scherm.querySelectorAll("[data-klaar]").forEach(k => k.onclick = () => klaar(k.dataset.klaar));
   scherm.querySelectorAll("[data-historie]").forEach(k => k.onclick = () => toonGeschiedenis(k.dataset.historie));
+  scherm.querySelectorAll("[data-overslaan]").forEach(k => k.onclick = () => overslaan(k.dataset.overslaan));
 }
 
 function toonGeschiedenis(beurtId) {
   const beurt = staat.beurten.find(b => b.id === beurtId);
   kop(`${beurt.emoji} ${beurt.naam}`, true);
   const tellingen = staat.kinderen.map(k =>
-    `<div>${k.emoji} ${tekst(k.naam)}: ${beurt.geschiedenis.filter(g => g.kindId === k.id).length}×</div>`).join("");
+    `<div>${k.emoji} ${tekst(k.naam)}: ${geteld(beurt.geschiedenis).filter(g => g.kindId === k.id).length}×</div>`).join("");
   const regels = beurt.geschiedenis.map(g => {
     const k = kind(g.kindId);
-    return `<li><span>${k ? k.emoji + " " + tekst(k.naam) : "?"}</span><span>${wanneer(g.wanneer)}</span></li>`;
+    return `<li class="${g.overgeslagen ? "overgeslagen" : ""}"><span>${k ? k.emoji + " " + tekst(k.naam) : "?"}${g.overgeslagen ? " (overgeslagen)" : ""}</span><span>${wanneer(g.wanneer)}</span></li>`;
   }).join("") || `<li><span>Nog niemand geweest.</span></li>`;
   scherm.innerHTML = `
     <section class="kaart">
@@ -276,6 +293,7 @@ function toonOverzicht() {
     .sort((a, b) => b.wanneer - a.wanneer);
   const weekGrens = Date.now() - 7 * 24 * 60 * 60 * 1000;
   const recent = alles.filter(g => g.wanneer >= weekGrens);
+  const telbaar = geteld(recent);
 
   // Per dag, nieuwste eerst
   const perDag = new Map();
@@ -288,7 +306,7 @@ function toonOverzicht() {
     <div class="dag">${dag}</div>
     ${regels.map(g => {
       const k = kind(g.kindId);
-      return `<div class="regel"><span>${g.beurt.emoji} ${tekst(g.beurt.naam)} · ${k ? k.emoji + " " + tekst(k.naam) : "?"}</span>
+      return `<div class="regel ${g.overgeslagen ? "overgeslagen" : ""}"><span>${g.beurt.emoji} ${tekst(g.beurt.naam)} · ${k ? k.emoji + " " + tekst(k.naam) : "?"}${g.overgeslagen ? " (overgeslagen)" : ""}</span>
               <span>${new Date(g.wanneer).toLocaleTimeString("nl-NL", { hour: "2-digit", minute: "2-digit" })}</span></div>`;
     }).join("")}`).join("") || `<p style="margin:0;color:var(--zacht)">Deze week is er nog niets gedaan.</p>`;
 
@@ -297,13 +315,14 @@ function toonOverzicht() {
     <table class="week">
       <tr><th></th>${staat.kinderen.map(k => `<th>${k.emoji}<br>${tekst(k.naam)}</th>`).join("")}</tr>
       ${staat.beurten.map(b => `<tr><td>${b.emoji} ${tekst(b.naam)}</td>${staat.kinderen.map(k =>
-        `<td>${recent.filter(g => g.beurt.id === b.id && g.kindId === k.id).length}</td>`).join("")}</tr>`).join("")}
+        `<td>${telbaar.filter(g => g.beurt.id === b.id && g.kindId === k.id).length}</td>`).join("")}</tr>`).join("")}
       <tr><td><b>Totaal</b></td>${staat.kinderen.map(k =>
-        `<td><b>${recent.filter(g => g.kindId === k.id).length}</b></td>`).join("")}</tr>
+        `<td><b>${telbaar.filter(g => g.kindId === k.id).length}</b></td>`).join("")}</tr>
     </table>`;
 
   scherm.innerHTML = `
-    <section class="kaart"><h2>Zo vaak deze week</h2>${tabel}</section>
+    <section class="kaart"><h2>Zo vaak deze week</h2>${tabel}
+      <p style="margin:10px 0 0;color:var(--zacht);font-size:15px">Overgeslagen beurten tellen niet mee.</p></section>
     <section class="kaart"><h2>De afgelopen 7 dagen</h2>${dagen}</section>`;
 }
 
@@ -361,7 +380,18 @@ function toonInstellingen() {
         <p style="margin:0;color:var(--zacht)">Met een code kunnen de kinderen de instellingen niet veranderen.</p>
         <input type="password" id="pin" inputmode="numeric" maxlength="6" value="${tekst(staat.pin || "")}" placeholder="Bijvoorbeeld 4 cijfers">
       </section>
+      <section class="kaart">
+        <label class="schakel" style="margin:0">🔊 Naam hardop voorlezen
+          <input type="checkbox" id="voorlezen" ${staat.voorlezen !== false ? "checked" : ""}></label>
+      </section>
       <button class="grote-knop" id="opslaan">Opslaan</button>
+      <section class="kaart">
+        <h2>Backup</h2>
+        <p style="margin:0;color:var(--zacht)">Alles staat alleen op deze telefoon. Bewaar af en toe een backup, bijvoorbeeld in Google Drive of je e-mail.</p>
+        <button class="grote-knop ghost" id="backup-opslaan">💾 Backup opslaan</button>
+        <button class="grote-knop ghost" id="backup-terug">📂 Backup terugzetten</button>
+        <input type="file" id="backup-bestand" accept="application/json,.json" class="verborgen">
+      </section>
       ${staat.beurten.length ? `<button class="grote-knop ghost" id="opnieuw">Alle beurten opnieuw beginnen</button>` : ""}
     `;
     scherm.querySelectorAll("[data-kindnaam]").forEach(e => e.oninput = () => kinderen[e.dataset.kindnaam].naam = e.value);
@@ -397,10 +427,14 @@ function toonInstellingen() {
       staat.kinderen = echteKinderen;
       staat.beurten = echteBeurten.map(b => ({ ...b, positie: anderAantal ? 0 : b.positie }));
       staat.pin = document.getElementById("pin").value.trim();
+      staat.voorlezen = document.getElementById("voorlezen").checked;
       bewaar();
       toonHome();
       melding("Opgeslagen!");
     };
+    document.getElementById("backup-opslaan").onclick = backupOpslaan;
+    document.getElementById("backup-terug").onclick = () => document.getElementById("backup-bestand").click();
+    document.getElementById("backup-bestand").onchange = e => e.target.files[0] && backupLezen(e.target.files[0]);
     const opnieuw = document.getElementById("opnieuw");
     if (opnieuw) opnieuw.onclick = () => {
       staat.beurten.forEach(b => { b.positie = 0; b.geschiedenis = []; });
@@ -428,6 +462,79 @@ function metPin(daarna) {
 terugKnop.onclick = () => toonHome();
 instellingenKnop.onclick = () => metPin(toonInstellingen);
 document.getElementById("overzicht").onclick = toonOverzicht;
+
+/* ======================================================================
+   Backup: een klein bestand met alles erin
+   ====================================================================== */
+async function backupOpslaan() {
+  const datum = new Date().toISOString().slice(0, 10);
+  const inhoud = JSON.stringify({ app: "wie-is-er-aan-de-beurt", versie: 1, gemaakt: Date.now(), staat }, null, 2);
+  const naam = `beurt-backup-${datum}.json`;
+  const bestand = new File([inhoud], naam, { type: "application/json" });
+  try {
+    if (navigator.canShare && navigator.canShare({ files: [bestand] })) {
+      await navigator.share({ files: [bestand], title: "Backup Wie is er aan de beurt?" });
+      return melding("Backup gedeeld.");
+    }
+  } catch (e) { if (e && e.name === "AbortError") return; }
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(bestand);
+  link.download = naam;
+  document.body.appendChild(link); link.click(); link.remove();
+  setTimeout(() => URL.revokeObjectURL(link.href), 5000);
+  melding("Backup opgeslagen in je downloads.");
+}
+
+function geldigeBackup(data) {
+  const s = data && data.app === "wie-is-er-aan-de-beurt" && data.staat;
+  return s && Array.isArray(s.kinderen) && Array.isArray(s.beurten)
+    && s.kinderen.every(k => typeof k.id === "string" && typeof k.naam === "string")
+    && s.beurten.every(b => typeof b.id === "string" && typeof b.naam === "string" && Array.isArray(b.geschiedenis))
+    ? s : null;
+}
+
+function backupLezen(bestand) {
+  const lezer = new FileReader();
+  lezer.onload = () => {
+    let nieuw = null;
+    try { nieuw = geldigeBackup(JSON.parse(lezer.result)); } catch (e) { /* geen geldig bestand */ }
+    if (!nieuw) return melding("Dit is geen backup van deze app.");
+    kop("Backup terugzetten", true);
+    const aantal = nieuw.beurten.reduce((n, b) => n + b.geschiedenis.length, 0);
+    scherm.innerHTML = `
+      <section class="kaart">
+        <h2>Deze backup terugzetten?</h2>
+        <p>${nieuw.kinderen.map(k => (k.emoji || "") + " " + tekst(k.naam)).join(", ")}<br>
+           ${nieuw.beurten.length} beurten, ${aantal} keer iets gedaan.</p>
+        <p style="color:var(--zacht)">Wat nu in de app staat, wordt vervangen.</p>
+        <button class="grote-knop" id="terugzetten">Ja, terugzetten</button>
+        <button class="grote-knop ghost" id="annuleren">Nee, laat maar</button>
+      </section>`;
+    document.getElementById("terugzetten").onclick = () => {
+      staat = { ...leegStaat(), ...nieuw };
+      bewaar(); toonHome(); melding("Backup teruggezet!");
+    };
+    document.getElementById("annuleren").onclick = () => toonHome();
+  };
+  lezer.readAsText(bestand);
+}
+
+/* ======================================================================
+   Hardop voorlezen, met de stem van de telefoon
+   ====================================================================== */
+function zeg(zin, wachtMs) {
+  if (staat.voorlezen === false || !("speechSynthesis" in window)) return;
+  setTimeout(() => {
+    try {
+      speechSynthesis.cancel();
+      const uiting = new SpeechSynthesisUtterance(zin);
+      uiting.lang = "nl-NL";
+      const stem = speechSynthesis.getVoices().find(v => v.lang && v.lang.toLowerCase().startsWith("nl"));
+      if (stem) uiting.voice = stem;
+      speechSynthesis.speak(uiting);
+    } catch (e) { /* geen spraak mogelijk */ }
+  }, wachtMs);
+}
 
 /* ======================================================================
    Kleine hulpjes

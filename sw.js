@@ -1,5 +1,5 @@
 // Keeps the app working without internet. Bump VERSIE after changing a file, so phones pick up the new version.
-const VERSIE = "beurt-v2";
+const VERSIE = "beurt-v3";
 const BESTANDEN = ["./", "index.html", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png"];
 
 self.addEventListener("install", e => {
