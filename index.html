@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2b2d6e">
+<meta name="description" content="Wie is er aan de beurt? Eerlijk om de beurt, zonder ruzie.">
+<title>Wie is er aan de beurt?</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<style>
+  /* ====================================================================
+     LEUK OM SAMEN TE VERANDEREN
+     Pas hier de kleuren aan en kijk wat er gebeurt!
+     ==================================================================== */
+  :root {
+    --achtergrond: #2b2d6e;      /* de kleur achter alles        */
+    --kaart: #ffffff;            /* de kleur van de kaarten       */
+    --knop: #ffb703;             /* de kleur van de "Klaar!"-knop */
+    --tekst: #1d1d3b;
+    --zacht: #6b6b8a;
+    --radius: 22px;
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    font-family: "Nunito", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+    background: var(--achtergrond);
+    color: var(--tekst);
+    padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+    -webkit-user-select: none; user-select: none;
+  }
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 18px 18px 8px; color: #fff;
+  }
+  header h1 { font-size: 26px; margin: 0; letter-spacing: .2px; }
+  header button {
+    border: 0; background: rgba(255,255,255,.14); color: #fff;
+    width: 46px; height: 46px; border-radius: 50%; font-size: 22px;
+  }
+  main { padding: 8px 14px 40px; max-width: 720px; margin: 0 auto; }
+
+  .kaart {
+    background: var(--kaart); border-radius: var(--radius);
+    padding: 18px; margin: 12px 0; box-shadow: 0 6px 0 rgba(0,0,0,.18);
+  }
+  .beurt { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; align-items: center; }
+  .beurt .wat { font-size: 19px; font-weight: 800; color: var(--zacht); }
+  .beurt .wie { display: flex; align-items: center; gap: 12px; grid-column: 1; }
+  .avatar {
+    width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center;
+    font-size: 36px; flex: none;
+  }
+  .naam { font-size: 30px; font-weight: 900; line-height: 1.05; }
+  .daarna { font-size: 15px; color: var(--zacht); margin-top: 2px; }
+  .klaar {
+    grid-row: 1 / span 2; grid-column: 2;
+    border: 0; background: var(--knop); color: var(--tekst);
+    font-size: 21px; font-weight: 900; padding: 18px 20px; border-radius: 18px;
+    box-shadow: 0 5px 0 rgba(0,0,0,.2);
+  }
+  .klaar:active { transform: translateY(4px); box-shadow: 0 1px 0 rgba(0,0,0,.2); }
+  .klein {
+    border: 0; background: none; color: var(--zacht); font-size: 15px;
+    padding: 8px 0 0; text-decoration: underline; grid-column: 1 / span 2; justify-self: start;
+  }
+
+  .leeg { color: #fff; text-align: center; padding: 40px 10px; font-size: 19px; }
+  .leeg button, .grote-knop {
+    display: block; width: 100%; border: 0; background: var(--knop); color: var(--tekst);
+    font-size: 20px; font-weight: 900; padding: 16px; border-radius: 16px; margin-top: 18px;
+  }
+  .ghost { background: #ececf5 !important; }
+
+  h2 { font-size: 21px; margin: 4px 0 12px; }
+  label { display: block; font-weight: 800; margin: 14px 0 6px; }
+  input[type=text], input[type=password] {
+    width: 100%; font-size: 19px; padding: 12px 14px; border-radius: 12px;
+    border: 2px solid #d9d9e8; font-family: inherit; -webkit-user-select: text; user-select: text;
+  }
+  .rij { display: flex; gap: 10px; align-items: center; margin: 8px 0; }
+  .rij input[type=text] { flex: 1; }
+  .rij button { border: 0; background: #ececf5; font-size: 20px; width: 46px; height: 46px; border-radius: 12px; flex: none; }
+  .kies-emoji { font-size: 26px; }
+  .kleur-rondje { width: 46px; height: 46px; border-radius: 50%; border: 0; flex: none; }
+
+  .geschiedenis { list-style: none; padding: 0; margin: 0; }
+  .geschiedenis li { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #eee; font-size: 17px; }
+  .geschiedenis li span:last-child { color: var(--zacht); }
+  .telling { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+  .telling div { background: #f3f3fa; border-radius: 12px; padding: 8px 12px; font-weight: 800; }
+
+  .melding {
+    position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%);
+    background: #111; color: #fff; padding: 12px 18px; border-radius: 14px; font-size: 17px;
+    opacity: 0; transition: opacity .25s; pointer-events: none; max-width: 90%;
+  }
+  .melding.zichtbaar { opacity: 1; pointer-events: auto; }
+  .melding button { margin-left: 12px; background: var(--knop); border: 0; border-radius: 10px; padding: 6px 10px; font-weight: 900; }
+
+  canvas#feest { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
+  .wissel { animation: wissel .5s ease; }
+  @keyframes wissel { 0% { transform: scale(.9); opacity: .2; } 70% { transform: scale(1.04); } 100% { transform: none; opacity: 1; } }
+  .verborgen { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="titel">Wie is er aan de beurt?</h1>
+  <button id="terug" class="verborgen" aria-label="Terug">←</button>
+  <button id="instellingen" aria-label="Instellingen">⚙️</button>
+</header>
+<main id="scherm"></main>
+<div class="melding" id="melding" role="status"></div>
+<canvas id="feest"></canvas>
+
+<script>
+/* ======================================================================
+   LEUK OM SAMEN TE VERANDEREN
+   ====================================================================== */
+const FEEST = {
+  aantalSnippers: 120,          // hoeveel confetti er komt bij "Klaar!"
+  geluid: true,                 // false = geen geluidje
+  teksten: ["Top!", "Goed gedaan!", "Yes!", "Lekker bezig!", "Super!"],
+};
+const EMOJIS = ["🦊", "🐼", "🦁", "🐸", "🐙", "🦄", "🐯", "🐵", "🐧", "🐨", "🚀", "⚽"];
+const KLEUREN = ["#ffd6e0", "#cdeccf", "#cfe3ff", "#ffe8b8", "#e6d7ff", "#ffd9c2"];
+const VOORBEELD_BEURTEN = [
+  { naam: "Voorin zitten", emoji: "🚗" },
+  { naam: "Film kiezen", emoji: "🎬" },
+  { naam: "Tafel dekken", emoji: "🍽️" },
+  { naam: "Eerst gamen", emoji: "🎮" },
+];
+
+/* ======================================================================
+   Opslag: alles blijft op dit apparaat, er gaat niets naar internet.
+   ====================================================================== */
+const SLEUTEL = "wie-is-er-aan-de-beurt-v1";
+let staat = laad();
+let ongedaan = null;   // de laatste actie, zodat je een vergissing kunt terugdraaien
+
+function leegStaat() { return { kinderen: [], beurten: [], pin: "" }; }
+function laad() {
+  try {
+    const tekst = localStorage.getItem(SLEUTEL);
+    return tekst ? JSON.parse(tekst) : leegStaat();
+  } catch (e) { return leegStaat(); }
+}
+function bewaar() {
+  try { localStorage.setItem(SLEUTEL, JSON.stringify(staat)); } catch (e) { /* opslag niet beschikbaar */ }
+}
+const id = () => Math.random().toString(36).slice(2, 9);
+const kind = (kindId) => staat.kinderen.find(k => k.id === kindId);
+
+/* ======================================================================
+   Eerlijk om de beurt
+   ====================================================================== */
+function aanDeBeurt(beurt) { return staat.kinderen[beurt.positie % staat.kinderen.length]; }
+function daarna(beurt) { return staat.kinderen[(beurt.positie + 1) % staat.kinderen.length]; }
+
+function klaar(beurtId) {
+  const beurt = staat.beurten.find(b => b.id === beurtId);
+  const wie = aanDeBeurt(beurt);
+  ongedaan = { beurtId, positie: beurt.positie, geschiedenis: [...beurt.geschiedenis] };
+  beurt.geschiedenis.unshift({ kindId: wie.id, wanneer: Date.now() });
+  beurt.geschiedenis = beurt.geschiedenis.slice(0, 50);
+  beurt.positie = (beurt.positie + 1) % staat.kinderen.length;
+  bewaar();
+  feest();
+  toonHome(beurtId);
+  melding(`${willekeurig(FEEST.teksten)} Nu is ${aanDeBeurt(beurt).naam} aan de beurt.`, true);
+}
+
+function maakOngedaan() {
+  if (!ongedaan) return;
+  const beurt = staat.beurten.find(b => b.id === ongedaan.beurtId);
+  if (beurt) {
+    beurt.positie = ongedaan.positie;
+    beurt.geschiedenis = ongedaan.geschiedenis;
+    bewaar();
+  }
+  ongedaan = null;
+  toonHome();
+  melding("Teruggedraaid.");
+}
+
+/* ======================================================================
+   Schermen
+   ====================================================================== */
+const scherm = document.getElementById("scherm");
+const titel = document.getElementById("titel");
+const terugKnop = document.getElementById("terug");
+const instellingenKnop = document.getElementById("instellingen");
+
+function kop(tekst, metTerug) {
+  titel.textContent = tekst;
+  terugKnop.classList.toggle("verborgen", !metTerug);
+  instellingenKnop.classList.toggle("verborgen", metTerug);
+}
+
+function toonHome(gewisseld) {
+  kop("Wie is er aan de beurt?", false);
+  if (staat.kinderen.length < 2 || staat.beurten.length === 0) {
+    scherm.innerHTML = `
+      <div class="leeg">
+        <div style="font-size:64px">🎲</div>
+        <p><b>Welkom!</b><br>Vul eerst in wie er meedoen en waarvoor je om de beurt gaat.</p>
+        <button id="start">Beginnen</button>
+      </div>`;
+    document.getElementById("start").onclick = () => metPin(toonInstellingen);
+    return;
+  }
+  scherm.innerHTML = staat.beurten.map(b => {
+    const wie = aanDeBeurt(b), volgende = daarna(b);
+    return `
+      <section class="kaart beurt ${b.id === gewisseld ? "wissel" : ""}">
+        <div class="wat">${b.emoji} ${tekst(b.naam)}</div>
+        <div class="wie">
+          <div class="avatar" style="background:${wie.kleur}">${wie.emoji}</div>
+          <div>
+            <div class="naam">${tekst(wie.naam)}</div>
+            <div class="daarna">daarna ${tekst(volgende.naam)}</div>
+          </div>
+        </div>
+        <button class="klaar" data-klaar="${b.id}">Klaar!</button>
+        <button class="klein" data-historie="${b.id}">Wie was er eerder?</button>
+      </section>`;
+  }).join("");
+  scherm.querySelectorAll("[data-klaar]").forEach(k => k.onclick = () => klaar(k.dataset.klaar));
+  scherm.querySelectorAll("[data-historie]").forEach(k => k.onclick = () => toonGeschiedenis(k.dataset.historie));
+}
+
+function toonGeschiedenis(beurtId) {
+  const beurt = staat.beurten.find(b => b.id === beurtId);
+  kop(`${beurt.emoji} ${beurt.naam}`, true);
+  const tellingen = staat.kinderen.map(k =>
+    `<div>${k.emoji} ${tekst(k.naam)}: ${beurt.geschiedenis.filter(g => g.kindId === k.id).length}×</div>`).join("");
+  const regels = beurt.geschiedenis.map(g => {
+    const k = kind(g.kindId);
+    return `<li><span>${k ? k.emoji + " " + tekst(k.naam) : "?"}</span><span>${wanneer(g.wanneer)}</span></li>`;
+  }).join("") || `<li><span>Nog niemand geweest.</span></li>`;
+  scherm.innerHTML = `
+    <section class="kaart">
+      <h2>Zo vaak geweest</h2>
+      <div class="telling">${tellingen}</div>
+      <h2>Laatste keren</h2>
+      <ul class="geschiedenis">${regels}</ul>
+    </section>`;
+}
+
+function toonInstellingen() {
+  kop("Instellingen", true);
+  const kinderen = staat.kinderen.length ? staat.kinderen.map(k => ({ ...k })) : [
+    { id: id(), naam: "", emoji: EMOJIS[0], kleur: KLEUREN[0] },
+    { id: id(), naam: "", emoji: EMOJIS[1], kleur: KLEUREN[1] },
+  ];
+  const beurten = staat.beurten.length ? staat.beurten.map(b => ({ ...b }))
+    : VOORBEELD_BEURTEN.map(v => ({ id: id(), naam: v.naam, emoji: v.emoji, positie: 0, geschiedenis: [] }));
+
+  const teken = () => {
+    scherm.innerHTML = `
+      <section class="kaart">
+        <h2>Wie doen er mee?</h2>
+        ${kinderen.map((k, i) => `
+          <div class="rij">
+            <button class="kies-emoji" data-emoji="${i}" aria-label="Kies dier">${k.emoji}</button>
+            <button class="kleur-rondje" data-kleur="${i}" style="background:${k.kleur}" aria-label="Kies kleur"></button>
+            <input type="text" data-kindnaam="${i}" value="${tekst(k.naam)}" placeholder="Naam" maxlength="16">
+            <button data-weg-kind="${i}" aria-label="Verwijder">✕</button>
+          </div>`).join("")}
+        <button class="grote-knop ghost" id="kind-erbij">+ Nog iemand</button>
+      </section>
+      <section class="kaart">
+        <h2>Waarvoor om de beurt?</h2>
+        ${beurten.map((b, i) => `
+          <div class="rij">
+            <input type="text" data-beurtemoji="${i}" value="${b.emoji}" style="flex:0 0 64px;text-align:center" maxlength="4">
+            <input type="text" data-beurtnaam="${i}" value="${tekst(b.naam)}" placeholder="Bijvoorbeeld: afwassen" maxlength="24">
+            <button data-weg-beurt="${i}" aria-label="Verwijder">✕</button>
+          </div>`).join("")}
+        <button class="grote-knop ghost" id="beurt-erbij">+ Nog iets</button>
+      </section>
+      <section class="kaart">
+        <h2>Ouder-code (mag leeg)</h2>
+        <p style="margin:0;color:var(--zacht)">Met een code kunnen de kinderen de instellingen niet veranderen.</p>
+        <input type="password" id="pin" inputmode="numeric" maxlength="6" value="${tekst(staat.pin || "")}" placeholder="Bijvoorbeeld 4 cijfers">
+      </section>
+      <button class="grote-knop" id="opslaan">Opslaan</button>
+      ${staat.beurten.length ? `<button class="grote-knop ghost" id="opnieuw">Alle beurten opnieuw beginnen</button>` : ""}
+    `;
+    scherm.querySelectorAll("[data-kindnaam]").forEach(e => e.oninput = () => kinderen[e.dataset.kindnaam].naam = e.value);
+    scherm.querySelectorAll("[data-beurtnaam]").forEach(e => e.oninput = () => beurten[e.dataset.beurtnaam].naam = e.value);
+    scherm.querySelectorAll("[data-beurtemoji]").forEach(e => e.oninput = () => beurten[e.dataset.beurtemoji].emoji = e.value);
+    scherm.querySelectorAll("[data-emoji]").forEach(e => e.onclick = () => {
+      const k = kinderen[e.dataset.emoji]; k.emoji = EMOJIS[(EMOJIS.indexOf(k.emoji) + 1) % EMOJIS.length]; teken();
+    });
+    scherm.querySelectorAll("[data-kleur]").forEach(e => e.onclick = () => {
+      const k = kinderen[e.dataset.kleur]; k.kleur = KLEUREN[(KLEUREN.indexOf(k.kleur) + 1) % KLEUREN.length]; teken();
+    });
+    scherm.querySelectorAll("[data-weg-kind]").forEach(e => e.onclick = () => { kinderen.splice(e.dataset.wegKind, 1); teken(); });
+    scherm.querySelectorAll("[data-weg-beurt]").forEach(e => e.onclick = () => { beurten.splice(e.dataset.wegBeurt, 1); teken(); });
+    document.getElementById("kind-erbij").onclick = () => {
+      kinderen.push({ id: id(), naam: "", emoji: EMOJIS[kinderen.length % EMOJIS.length], kleur: KLEUREN[kinderen.length % KLEUREN.length] });
+      teken();
+    };
+    document.getElementById("beurt-erbij").onclick = () => {
+      beurten.push({ id: id(), naam: "", emoji: "⭐", positie: 0, geschiedenis: [] }); teken();
+    };
+    document.getElementById("opslaan").onclick = () => {
+      const echteKinderen = kinderen.filter(k => k.naam.trim());
+      const echteBeurten = beurten.filter(b => b.naam.trim());
+      if (echteKinderen.length < 2) return melding("Vul minstens twee namen in.");
+      if (echteBeurten.length < 1) return melding("Vul minstens één beurt in.");
+      echteKinderen.forEach(k => k.naam = k.naam.trim());
+      echteBeurten.forEach(b => { b.naam = b.naam.trim(); b.emoji = b.emoji.trim() || "⭐"; });
+      const anderAantal = echteKinderen.length !== staat.kinderen.length;
+      staat.kinderen = echteKinderen;
+      staat.beurten = echteBeurten.map(b => ({ ...b, positie: anderAantal ? 0 : b.positie }));
+      staat.pin = document.getElementById("pin").value.trim();
+      bewaar();
+      toonHome();
+      melding("Opgeslagen!");
+    };
+    const opnieuw = document.getElementById("opnieuw");
+    if (opnieuw) opnieuw.onclick = () => {
+      staat.beurten.forEach(b => { b.positie = 0; b.geschiedenis = []; });
+      bewaar(); toonHome(); melding("Alles begint weer bij het begin.");
+    };
+  };
+  teken();
+}
+
+function metPin(daarna) {
+  if (!staat.pin) return daarna();
+  kop("Ouder-code", true);
+  scherm.innerHTML = `
+    <section class="kaart">
+      <h2>Ouder-code</h2>
+      <input type="password" id="pin-invoer" inputmode="numeric" maxlength="6" autofocus>
+      <button class="grote-knop" id="pin-ok">Verder</button>
+    </section>`;
+  const invoer = document.getElementById("pin-invoer");
+  const controleer = () => invoer.value === staat.pin ? daarna() : (invoer.value = "", melding("Dat is niet de goede code."));
+  document.getElementById("pin-ok").onclick = controleer;
+  invoer.onkeydown = e => { if (e.key === "Enter") controleer(); };
+}
+
+terugKnop.onclick = () => toonHome();
+instellingenKnop.onclick = () => metPin(toonInstellingen);
+
+/* ======================================================================
+   Kleine hulpjes
+   ====================================================================== */
+function tekst(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+function willekeurig(lijst) { return lijst[Math.floor(Math.random() * lijst.length)]; }
+function wanneer(ms) {
+  const d = new Date(ms), nu = new Date();
+  const tijd = d.toLocaleTimeString("nl-NL", { hour: "2-digit", minute: "2-digit" });
+  const gisteren = new Date(nu); gisteren.setDate(nu.getDate() - 1);
+  if (d.toDateString() === nu.toDateString()) return `vandaag ${tijd}`;
+  if (d.toDateString() === gisteren.toDateString()) return `gisteren ${tijd}`;
+  return d.toLocaleDateString("nl-NL", { weekday: "short", day: "numeric", month: "short" }) + " " + tijd;
+}
+
+let meldingTimer;
+function melding(boodschap, metOngedaan) {
+  const m = document.getElementById("melding");
+  m.innerHTML = tekst(boodschap) + (metOngedaan ? ` <button id="ongedaan">Oeps, terug</button>` : "");
+  m.classList.add("zichtbaar");
+  if (metOngedaan) document.getElementById("ongedaan").onclick = maakOngedaan;
+  clearTimeout(meldingTimer);
+  meldingTimer = setTimeout(() => m.classList.remove("zichtbaar"), metOngedaan ? 5000 : 2200);
+}
+
+function feest() {
+  if (FEEST.geluid) tadaa();
+  const canvas = document.getElementById("feest"), ctx = canvas.getContext("2d");
+  canvas.width = innerWidth; canvas.height = innerHeight;
+  const kleuren = ["#ffb703", "#fb5607", "#ff006e", "#8338ec", "#3a86ff", "#06d6a0"];
+  const snippers = Array.from({ length: FEEST.aantalSnippers }, () => ({
+    x: innerWidth / 2, y: innerHeight / 3,
+    vx: (Math.random() - .5) * 14, vy: Math.random() * -14 - 4,
+    r: Math.random() * 6 + 4, kleur: willekeurig(kleuren), draai: Math.random() * 6,
+  }));
+  let frames = 0;
+  (function stap() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    snippers.forEach(s => {
+      s.vy += .45; s.x += s.vx; s.y += s.vy; s.draai += .2;
+      ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.draai);
+      ctx.fillStyle = s.kleur; ctx.fillRect(-s.r / 2, -s.r / 2, s.r, s.r * 1.6); ctx.restore();
+    });
+    if (++frames < 110) requestAnimationFrame(stap); else ctx.clearRect(0, 0, canvas.width, canvas.height);
+  })();
+}
+
+function tadaa() {
+  try {
+    const audio = new (window.AudioContext || window.webkitAudioContext)();
+    [523.25, 659.25, 783.99, 1046.5].forEach((toon, i) => {
+      const osc = audio.createOscillator(), vol = audio.createGain();
+      osc.type = "triangle"; osc.frequency.value = toon;
+      const start = audio.currentTime + i * 0.09;
+      vol.gain.setValueAtTime(0.0001, start);
+      vol.gain.exponentialRampToValueAtTime(0.25, start + 0.02);
+      vol.gain.exponentialRampToValueAtTime(0.0001, start + 0.35);
+      osc.connect(vol).connect(audio.destination); osc.start(start); osc.stop(start + 0.4);
+    });
+  } catch (e) { /* geen geluid mogelijk */ }
+}
+
+if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+}
+toonHome();
+</script>
+</body>
+</html>
